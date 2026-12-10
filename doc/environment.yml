@@ -3,7 +3,7 @@ channels:
   - conda-forge
   - defaults
 dependencies:
-  - rust
+  - rust>=1.95
   - python==3.13.2
   - numpy==2.2.3
   - pandas==2.2.3

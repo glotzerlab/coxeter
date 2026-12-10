@@ -66,7 +66,7 @@ After the **conda-forge** channel has been added, you can install coxeter by exe
 Installation from source
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
-Building from source requires Rust 1.85 or newer and Cargo on your path.
+Building from source requires Rust 1.95 or newer and Cargo on your path.
 
 Start by executing the following:
 

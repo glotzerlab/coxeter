@@ -21,8 +21,7 @@ pub use tabulated::*;
 use std::f64::consts::{PI, SQRT_2};
 use std::fmt;
 
-/// A Cartesian vertex.
-pub type Vertex = [f64; 3];
+use hoomd_vector::{Cartesian, InnerProduct};
 
 /// An invalid analytical family parameter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -41,7 +40,7 @@ pub(crate) fn ngon(
     z: f64,
     area: Option<f64>,
     angle: f64,
-) -> Result<Vec<Vertex>, InvalidParameter> {
+) -> Result<Vec<Cartesian<3>>, InvalidParameter> {
     if n < 3 {
         return Err(InvalidParameter(
             "Cannot generate an n-gon with fewer than 3 vertices.",
@@ -55,7 +54,7 @@ pub(crate) fn ngon(
     Ok((0..n)
         .map(|i| {
             let (sin, cos) = (i as f64 * step + angle).sin_cos();
-            [radius * cos, radius * sin, z]
+            [radius * cos, radius * sin, z].into()
         })
         .collect())
 }
@@ -67,7 +66,7 @@ macro_rules! regular_family {
 
         impl $name {
             /// Generate vertices for a regular base with `n` sides.
-            pub fn make_vertices($n: i64) -> Result<Vec<Vertex>, InvalidParameter> {
+            pub fn make_vertices($n: i64) -> Result<Vec<Cartesian<3>>, InvalidParameter> {
                 if $n < 3 {
                     return ngon($n, 0.0, None, 0.0);
                 }
@@ -126,7 +125,7 @@ regular_family!(
     {
         let h = (3.0 * (4.0 - angle.sin().powi(-2)) / (n as f64 * angle.tan().recip())).cbrt();
         let mut vertices = ngon(n, -h / 4.0, Some(3.0 / h), 0.0)?;
-        vertices.push([0.0, 0.0, 3.0 * h / 4.0]);
+        vertices.push([0.0, 0.0, 3.0 * h / 4.0].into());
         Ok(vertices)
     }
 );
@@ -139,7 +138,7 @@ regular_family!(
     {
         let h = (1.5 * (4.0 - angle.sin().powi(-2)) / (n as f64 * angle.tan().recip())).cbrt();
         let mut vertices = ngon(n, 0.0, Some(1.5 / h), 0.0)?;
-        vertices.extend([[0.0, 0.0, h], [0.0, 0.0, -h]]);
+        vertices.extend([[0.0, 0.0, h], [0.0, 0.0, -h]].map(Cartesian::from));
         Ok(vertices)
     }
 );
@@ -158,15 +157,12 @@ regular_family!(
         let z = 0.25 * half.cos() / half.tan() / (3.0 * half).sin() * factor;
         let mut vertices = ngon(n, c, area, angle)?;
         let bottom = ngon(n, -c, area, 0.0)?;
-        let short = (0..3)
-            .map(|i| (vertices[0][i] - bottom[0][i]).powi(2))
-            .sum::<f64>()
-            .sqrt();
+        let short = (vertices[0] - bottom[0]).norm();
         let long = short / (2.0 - 2.0 * angle.cos());
         let h = (2.0 * angle.cos() + 1.0).sqrt() / (8.0 * half.sin());
         let volume = 2.0 * n as f64 / 3.0 * short * long * h;
         vertices.extend(bottom);
-        vertices.extend([[0.0, 0.0, z], [0.0, 0.0, -z]]);
+        vertices.extend([[0.0, 0.0, z], [0.0, 0.0, -z]].map(Cartesian::from));
         rescale(&mut vertices, volume);
         Ok(vertices)
     }
@@ -177,17 +173,18 @@ pub struct TetragonalDisphenoidFamily;
 
 impl TetragonalDisphenoidFamily {
     /// Generate a unit-volume disphenoid from the dimensions of its enclosing cuboid.
-    pub fn make_vertices(a: f64, b: f64, c: f64) -> [Vertex; 4] {
+    pub fn make_vertices(a: f64, b: f64, c: f64) -> [Cartesian<3>; 4] {
         let z = c / SQRT_2;
-        let mut vertices = [[a, 0.0, -z], [-a, 0.0, -z], [0.0, b, z], [0.0, -b, z]];
+        let mut vertices =
+            [[a, 0.0, -z], [-a, 0.0, -z], [0.0, b, z], [0.0, -b, z]].map(Cartesian::from);
         rescale(&mut vertices, 2.0 * SQRT_2 / 3.0 * (a * b * c));
         vertices
     }
 }
 
-fn rescale(vertices: &mut [Vertex], volume: f64) {
+fn rescale(vertices: &mut [Cartesian<3>], volume: f64) {
     let scale = volume.recip().cbrt();
-    for coordinate in vertices.iter_mut().flatten() {
-        *coordinate *= scale;
+    for vertex in vertices {
+        *vertex *= scale;
     }
 }
