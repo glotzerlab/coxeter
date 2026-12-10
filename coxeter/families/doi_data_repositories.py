@@ -14,6 +14,7 @@ which maps DOIs to a list of associated shape families.
 import os
 from collections import defaultdict
 
+from .. import _families
 from .plane_shape_families import (
     Family323Plus,
     Family423,
@@ -23,15 +24,9 @@ from .plane_shape_families import (
 from .tabulated_shape_family import TabulatedGSDShapeFamily
 
 _DATA_FOLDER = os.path.join(os.path.dirname(__file__), "data")
-# Set of DOIs for which data is stored within the _DATA_FOLDER.
-_DOI_TO_FILE = {
-    "10.1126/science.1220869": ["science1220869.json"],
-}
-
-# Set of DOIs that are associated with a specific ShapeFamily subclass.
-_DOI_TO_FAMILY = {
-    "10.1103/PhysRevX.4.011024": [Family323Plus, Family423, Family523],
-    "10.1021/nn204012y": [TruncatedTetrahedronFamily],
+_FAMILY_TYPES = {
+    family.__name__: family
+    for family in (Family323Plus, Family423, Family523, TruncatedTetrahedronFamily)
 }
 
 
@@ -45,20 +40,17 @@ def _doi_shape_collection_factory(doi):
     files would be loaded when coxeter is imported, which introduces noticeable
     and unnecessary lag.
     """
-    families = []
-    if doi in _DOI_TO_FILE:
-        for fn in _DOI_TO_FILE[doi]:
-            families.append(
-                TabulatedGSDShapeFamily._from_json_file(os.path.join(_DATA_FOLDER, fn))
-            )
-    if doi in _DOI_TO_FAMILY:
-        for family_type in _DOI_TO_FAMILY[doi]:
-            families.append(family_type())
-    if not families:
+    families = _families.published_families(doi) if isinstance(doi, str) else None
+    if families is None:
         raise KeyError(
             "Provided DOI is not associated with any known data or shape families."
         )
-    return families
+    return [
+        TabulatedGSDShapeFamily._from_catalog(name)
+        if name.endswith(".json")
+        else _FAMILY_TYPES[name]()
+        for name in families
+    ]
 
 
 class _KeyedDefaultDict(defaultdict):

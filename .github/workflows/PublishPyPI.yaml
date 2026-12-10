@@ -22,7 +22,11 @@ jobs:
     - name: Set up Python environment
       uses: glotzerlab/workflows/setup-uv@00c67cb577c36bdc2570845fc62d1a30e3383012 # 0.14.0
     - name: Build wheels and sdist
-      run: uv build --sdist --wheel --out-dir dist/ .
+      run: |
+        uv build --sdist --wheel --out-dir build/distributions/ .
+        mkdir -p dist
+        cp build/distributions/*.tar.gz dist/
+        uvx --with patchelf auditwheel repair --wheel-dir dist build/distributions/*.whl
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: wheel

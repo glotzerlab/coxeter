@@ -3,16 +3,14 @@
 
 """Certain common shape families that can be analytically generated."""
 
-import os
 import warnings
 from functools import wraps
-from math import cos, sin, sqrt, tan
+from math import cos, sin, tan
 
 import numpy as np
-from numpy import cbrt, pi
 
+from .. import _families
 from ..shapes import ConvexPolygon, ConvexPolyhedron
-from .doi_data_repositories import _DATA_FOLDER
 from .shape_family import ShapeFamily
 from .tabulated_shape_family import TabulatedGSDShapeFamily
 
@@ -71,16 +69,7 @@ def _make_ngon(n, z=0.0, area=1, angle=0):
     -------
         np.array: n-gon vertices
     """
-    if n < 3:
-        raise ValueError("Cannot generate an n-gon with fewer than 3 vertices.")
-
-    theta = np.linspace(0, 2 * pi, num=n, endpoint=False) + angle
-    ngon_vertices = np.array([np.cos(theta), np.sin(theta), np.full_like(theta, z)]).T
-    if area is not None:
-        area_0 = 0.5 * n * sin(2 * pi / n)  # Area of the shape with circumradius = 1
-        ngon_vertices[:, :2] *= sqrt(area / area_0)  # Rescale coords to correct area
-
-    return ngon_vertices
+    return np.asarray(_families.ngon_vertices(n, z, area, angle))
 
 
 class RegularNGonFamily(ShapeFamily):
@@ -123,7 +112,7 @@ class RegularNGonFamily(ShapeFamily):
         -------
             :math:`(n, 3)` :class:`numpy.ndarray` of float: The vertices of the polygon.
         """
-        return _make_ngon(n, area=1, angle=0)
+        return np.asarray(_families.regular_vertices("polygon", n))
 
 
 class UniformPrismFamily(ShapeFamily):
@@ -160,13 +149,7 @@ class UniformPrismFamily(ShapeFamily):
              :math:`(n*2, 3)` :class:`numpy.ndarray` of float:
                  The vertices of the prism.
         """
-        volume = 1
-        h = cbrt(volume * 4 / n * tan(pi / n))
-        area = volume / h  # Top and bottom face areas
-        vertices = np.concatenate(
-            [_make_ngon(n, z=-h / 2, area=area), _make_ngon(n, z=h / 2, area=area)]
-        )
-        return vertices
+        return np.asarray(_families.regular_vertices("prism", n))
 
 
 class UniformAntiprismFamily(ShapeFamily):
@@ -204,19 +187,7 @@ class UniformAntiprismFamily(ShapeFamily):
              :math:`(n*2, 3)` :class:`numpy.ndarray` of float:
                  The vertices of the antiprism.
         """
-        volume = 1
-        s = cbrt(
-            24
-            * volume
-            / (n * (cot(pi / (2 * n)) + cot(pi / n)) * sqrt(4 - sec(pi / (2 * n)) ** 2))
-        )
-        area = n / 4 * (cot(pi / n)) * s**2
-
-        h = sqrt(1 - 0.25 * sec(pi / (2 * n)) ** 2) * s
-        vertices = np.concatenate(
-            [_make_ngon(n, -h / 2, area, angle=pi / n), _make_ngon(n, h / 2, area)]
-        )
-        return vertices
+        return np.asarray(_families.regular_vertices("antiprism", n))
 
 
 class UniformPyramidFamily(ShapeFamily):
@@ -253,15 +224,7 @@ class UniformPyramidFamily(ShapeFamily):
              :math:`(n+1, 3)` :class:`numpy.ndarray` of float:
                  The vertices of the pyramid.
         """
-        volume = 1
-        h = cbrt((3 * volume * (4 - sin(pi / n) ** -2)) / (n * cot(pi / n)))
-        area = 3 * volume / h
-
-        # The centroid of a pyramid is 1/4 of the height offset from the base.
-        base = _make_ngon(n, z=-h / 4, area=area)
-        apex = [[0, 0, 3 * h / 4]]
-        vertices = np.concatenate([base, apex])
-        return vertices
+        return np.asarray(_families.regular_vertices("pyramid", n))
 
 
 class UniformDipyramidFamily(ShapeFamily):
@@ -298,17 +261,7 @@ class UniformDipyramidFamily(ShapeFamily):
              :math:`(n+2, 3)` :class:`numpy.ndarray` of float:
                  The vertices of the dipyramid.
         """
-        volume = 1
-        # h = cbrt((3 * volume * (4 - sin(pi / n) ** -2)) / (n * cot(pi / n)))
-        # area = 3.0 * volume / h
-
-        h = cbrt((3 * volume * (4 - sin(pi / n) ** -2) / 2) / (n * cot(pi / n)))
-        area = 1.5 * volume / h
-
-        base = _make_ngon(n, z=0, area=area)
-        apexes = [[0, 0, h], [0, 0, -h]]
-        vertices = np.concatenate([base, apexes])
-        return vertices
+        return np.asarray(_families.regular_vertices("dipyramid", n))
 
 
 class CanonicalTrapezohedronFamily(ShapeFamily):
@@ -343,45 +296,7 @@ class CanonicalTrapezohedronFamily(ShapeFamily):
              :math:`(n*2 + 2, 3)` :class:`numpy.ndarray` of float:
                  The vertices of the trapezohedron.
         """
-        r = 0.5 * csc(np.pi / n)  # Midradius for canonical trapezohedron
-        area = r**2 * n / 2 * sin(2 * np.pi / n)  # Area of center polygons
-
-        # Height of center polygons
-        c = sqrt(4 - sec(np.pi / (2 * n)) ** 2) / (4 + 8 * cos(np.pi / n))
-
-        # Height of apexes
-        z = (
-            0.25
-            * cos(np.pi / (2 * n))
-            * cot(np.pi / (2 * n))
-            * csc(3 * np.pi / (2 * n))
-            * sqrt(4 - sec(np.pi / (2 * n)) ** 2)
-        )
-
-        top_center_polygon = _make_ngon(n, c, area, angle=np.pi / n)
-        bottom_center_polygon = _make_ngon(n, -c, area)
-
-        vertices = np.concatenate(
-            [
-                top_center_polygon,
-                bottom_center_polygon,
-                [[0, 0, z], [0, 0, -z]],
-            ]
-        )
-
-        # Compute height of (canonical) trapezohedron
-        h = 1 / 4 * csc(np.pi / (2 * n)) * sqrt(2 * cos(np.pi / n) + 1) / 2
-
-        # Compute edge lengths (required to compute the volume)
-        edge_length_ratio = 1 / (2 - 2 * cos(np.pi / n))
-        short_edge_length = np.linalg.norm(
-            top_center_polygon[0] - bottom_center_polygon[0]
-        )
-        long_edge_length = short_edge_length * edge_length_ratio
-
-        vo = 2 * n / 3 * short_edge_length * long_edge_length * h
-        vertices *= cbrt(1 / vo)  # Rescale to unit volume
-        return vertices
+        return np.asarray(_families.regular_vertices("trapezohedron", n))
 
 
 class TetragonalDisphenoidFamily(ShapeFamily):
@@ -413,23 +328,11 @@ class TetragonalDisphenoidFamily(ShapeFamily):
     @classmethod
     def make_vertices(cls, a, b, c):
         """Make the vertices of a disphenoid inscribed in a cuboid with edges a,b,c."""
-        isqrt2 = 1 / sqrt(2)
-        vertices = np.array(
-            [
-                [a, 0, -c * isqrt2],
-                [-a, 0, -c * isqrt2],
-                [0, b, c * isqrt2],
-                [0, -b, c * isqrt2],
-            ]
-        )
-
-        v0 = 2 * sqrt(2) / 3 * (a * b * c)
-        vertices *= cbrt(1 / v0)
-        return vertices
+        return np.asarray(_families.disphenoid_vertices(a, b, c))
 
 
-PlatonicFamily = TabulatedGSDShapeFamily._from_json_file(
-    os.path.join(_DATA_FOLDER, "platonic.json"),
+PlatonicFamily = TabulatedGSDShapeFamily._from_catalog(
+    "platonic.json",
     classname="PlatonicFamily",
     docstring="""The family of Platonic solids (5 total).
 
@@ -437,8 +340,8 @@ PlatonicFamily = TabulatedGSDShapeFamily._from_json_file(
 """,
 )
 
-ArchimedeanFamily = TabulatedGSDShapeFamily._from_json_file(
-    os.path.join(_DATA_FOLDER, "archimedean.json"),
+ArchimedeanFamily = TabulatedGSDShapeFamily._from_catalog(
+    "archimedean.json",
     classname="ArchimedeanFamily",
     docstring="""The family of Archimedean solids (13 total).
 
@@ -446,8 +349,8 @@ ArchimedeanFamily = TabulatedGSDShapeFamily._from_json_file(
 """,
 )
 
-CatalanFamily = TabulatedGSDShapeFamily._from_json_file(
-    os.path.join(_DATA_FOLDER, "catalan.json"),
+CatalanFamily = TabulatedGSDShapeFamily._from_catalog(
+    "catalan.json",
     classname="CatalanFamily",
     docstring="""The family of Catalan solids, also known as Archimedean duals \
     (13 total).
@@ -456,8 +359,8 @@ CatalanFamily = TabulatedGSDShapeFamily._from_json_file(
 """,
 )
 
-JohnsonFamily = TabulatedGSDShapeFamily._from_json_file(
-    os.path.join(_DATA_FOLDER, "johnson.json"),
+JohnsonFamily = TabulatedGSDShapeFamily._from_catalog(
+    "johnson.json",
     classname="JohnsonFamily",
     docstring="""The family of Johnson solids, as enumerated in \
     :cite:`Johnson1966` (92 total).
@@ -466,8 +369,8 @@ JohnsonFamily = TabulatedGSDShapeFamily._from_json_file(
 """,
 )
 
-PyramidDipyramidFamily = TabulatedGSDShapeFamily._from_json_file(
-    os.path.join(_DATA_FOLDER, "pyramid_dipyramid.json"),
+PyramidDipyramidFamily = TabulatedGSDShapeFamily._from_catalog(
+    "pyramid_dipyramid.json",
     classname="PyramidDipyramidFamily",
     docstring="""The family of regular equilateral pyramids and dipyramids (6 total).
 
@@ -475,8 +378,8 @@ PyramidDipyramidFamily = TabulatedGSDShapeFamily._from_json_file(
 """,
 )
 
-PrismAntiprismFamily = TabulatedGSDShapeFamily._from_json_file(
-    os.path.join(_DATA_FOLDER, "prism_antiprism.json"),
+PrismAntiprismFamily = TabulatedGSDShapeFamily._from_catalog(
+    "prism_antiprism.json",
     classname="PrismAntiprismFamily",
     docstring="""The family of uniform n-prisms and n-antiprisms with n∈[3,10] \
     (16 total).

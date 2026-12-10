@@ -66,6 +66,8 @@ After the **conda-forge** channel has been added, you can install coxeter by exe
 Installation from source
 ~~~~~~~~~~~~~~~~~~~~~~~~
 
+Building from source requires Rust 1.85 or newer and Cargo on your path.
+
 Start by executing the following:
 
 .. code:: bash
@@ -81,6 +83,23 @@ To install coxeter and other optional dependencies, choose one of the following:
    pip install .[tests] # RECOMMENDED: Install with dependencies required to run pytests
    pip install .[tests,doc] # Install all dependencies required to develop for coxeter
 
+
+Native Rust families
+~~~~~~~~~~~~~~~~~~~~
+
+The Rust crate exposes family generators in ``coxeter::families``. Analytical
+generators return Cartesian vertices, and tabulated families return GSD shape
+specifications. The Python frontend uses PyO3 to build the same Python shape
+objects from these families.
+
+.. code:: rust
+
+   use coxeter::families::{Catalog, Family423, RegularNGonFamily};
+
+   let hexagon = RegularNGonFamily::make_vertices(6)?;
+   let cube = Family423::get_shape(1.0, 3.0)?;
+   let platonic = Catalog::Platonic.load()?;
+   let cube_spec = platonic.get_shape("Cube").unwrap();
 
 Requirements
 ~~~~~~~~~~~~

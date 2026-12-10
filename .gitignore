@@ -34,3 +34,8 @@ sphinxcontrib_bibtex-2.6.3
 
 # Development tooling
 .ipynb_checkpoints/
+
+# Rust and Python extension builds
+/target/
+/coxeter/_families*.so
+/coxeter/_families*.pyd
