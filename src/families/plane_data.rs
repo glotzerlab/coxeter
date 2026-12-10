@@ -1,5 +1,5 @@
 plane_family!(
-    /// The 323+ shape family defined in `Chen2014`.
+    /// The 323+ shape family defined in [Chen et al. (2014)](https://doi.org/10.1103/PhysRevX.4.011024).
     Family323Plus,
     1.0,
     3.0,
@@ -23,7 +23,7 @@ plane_family!(
     &[2, 2, 2, 2, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1]
 );
 plane_family!(
-    /// The 423 shape family defined in `Chen2014`.
+    /// The 423 shape family defined in [Chen et al. (2014)](https://doi.org/10.1103/PhysRevX.4.011024).
     Family423,
     2.0,
     2.0,
@@ -59,7 +59,7 @@ plane_family!(
     &[2, 2, 2, 2, 2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0, 0, 0, 0, 0, 0]
 );
 plane_family!(
-    /// The 523 shape family defined in `Chen2014`.
+    /// The 523 shape family defined in [Chen et al. (2014)](https://doi.org/10.1103/PhysRevX.4.011024).
     Family523,
     2.0,
     INV_S * 5.0_f64.sqrt(),

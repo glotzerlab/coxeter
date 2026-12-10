@@ -97,7 +97,7 @@ macro_rules! plane_family {
 
 include!("plane_data.rs");
 
-/// The truncated tetrahedron family used in `Damasceno2012`.
+/// The truncated tetrahedron family used in [Damasceno et al. (2012)](https://doi.org/10.1021/nn204012y).
 pub struct TruncatedTetrahedronFamily;
 
 impl TruncatedTetrahedronFamily {
