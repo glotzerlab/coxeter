@@ -79,13 +79,35 @@ pub enum PublishedFamily {
     TruncatedTetrahedron,
 }
 
-/// Look up families in publication order.
-pub fn doi_shape_repositories(doi: &str) -> Option<&'static [PublishedFamily]> {
-    use PublishedFamily::*;
-    match doi {
-        "10.1126/science.1220869" => Some(&[Tabulated(Catalog::Science1220869)]),
-        "10.1103/PhysRevX.4.011024" => Some(&[Family323Plus, Family423, Family523]),
-        "10.1021/nn204012y" => Some(&[TruncatedTetrahedron]),
-        _ => None,
+/// Publications with shape families available in coxeter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DoiShapeRepository {
+    /// [Damasceno et al. (2012), Science](https://doi.org/10.1126/science.1220869).
+    Damasceno2012Science,
+    /// [Chen et al. (2014)](https://doi.org/10.1103/PhysRevX.4.011024).
+    Chen2014,
+    /// [Damasceno et al. (2012), ACS Nano](https://doi.org/10.1021/nn204012y).
+    Damasceno2012AcsNano,
+}
+
+impl DoiShapeRepository {
+    /// Find the repository associated with a DOI.
+    pub fn from_doi(doi: &str) -> Option<Self> {
+        match doi {
+            "10.1126/science.1220869" => Some(Self::Damasceno2012Science),
+            "10.1103/PhysRevX.4.011024" => Some(Self::Chen2014),
+            "10.1021/nn204012y" => Some(Self::Damasceno2012AcsNano),
+            _ => None,
+        }
+    }
+
+    /// Return the publication's shape families in order.
+    pub fn families(self) -> &'static [PublishedFamily] {
+        use PublishedFamily::*;
+        match self {
+            Self::Damasceno2012Science => &[Tabulated(Catalog::Science1220869)],
+            Self::Chen2014 => &[Family323Plus, Family423, Family523],
+            Self::Damasceno2012AcsNano => &[TruncatedTetrahedron],
+        }
     }
 }

@@ -62,8 +62,9 @@ mod _families {
 
     #[pyfunction]
     fn published_families(doi: &str) -> Option<Vec<&'static str>> {
-        doi_shape_repositories(doi).map(|families| {
-            families
+        DoiShapeRepository::from_doi(doi).map(|repository| {
+            repository
+                .families()
                 .iter()
                 .map(|family| match family {
                     PublishedFamily::Tabulated(Catalog::Science1220869) => "science1220869.json",
