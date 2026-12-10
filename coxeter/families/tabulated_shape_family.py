@@ -13,6 +13,7 @@ appropriate formatting.
 
 import json
 
+from .. import _families
 from ..shape_getters import from_gsd_type_shapes
 from .shape_family import ShapeFamily
 
@@ -47,12 +48,22 @@ class TabulatedGSDShapeFamily(ShapeFamily):
     @classmethod
     def _from_json_file(cls, filename, classname=None, docstring=None):
         with open(filename) as f:
-            NewTabulatedShapeFamily = cls(data=json.load(f))  # noqa:  N806
+            return cls._from_data(json.load(f), classname, docstring)
+
+    @classmethod
+    def _from_catalog(cls, filename, classname=None, docstring=None):
+        return cls._from_data(
+            json.loads(_families.catalog_json(filename)), classname, docstring
+        )
+
+    @classmethod
+    def _from_data(cls, data, classname, docstring):
+        family = cls(data=data)
         if classname is not None:
-            NewTabulatedShapeFamily.__name__ = classname
+            family.__name__ = classname
         if docstring is not None:
-            NewTabulatedShapeFamily.__doc__ = docstring
-        return NewTabulatedShapeFamily
+            family.__doc__ = docstring
+        return family
 
     def get_shape(self, name):
         """Use the class's data to produce a shape for the given name.
