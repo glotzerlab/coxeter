@@ -668,6 +668,7 @@ class Polygon(Shape2D):
         For more generic information about form factors, see
         `Shape.compute_form_factor_amplitude`.
         """
+        q = np.atleast_2d(q)
         form_factor = np.zeros((len(q),), dtype=np.complex128)
 
         # All the q vectors must be projected onto the plane of the polygon before they
@@ -679,31 +680,30 @@ class Polygon(Shape2D):
         zero_q = np.isclose(q_sqs, 0)
         form_factor[zero_q] = self.area
 
-        # Add the contribution over all edges of the face.
-        verts = self._vertices
-        verts_shifted = np.roll(verts, axis=0, shift=-1)
-        edges = verts_shifted - verts
-        midpoints = (verts + verts_shifted) / 2
+        if np.any(~zero_q):
+            # Add the contribution over all edges of the face.
+            verts = self._vertices
+            verts_shifted = np.roll(verts, axis=0, shift=-1)
+            edges = verts_shifted - verts
+            midpoints = (verts + verts_shifted) / 2
 
-        q_nonzero_broadcast = q[np.newaxis, ~zero_q, :]
-        edges_cross_qs = np.cross(edges[:, np.newaxis, :], q_nonzero_broadcast)
-        # Due to oddities of numpy broadcasting, many singleton dimensions can persist
-        # and must be squeezed out.
-        midpoints_dot_qs = np.inner(
-            midpoints[:, np.newaxis, :], q_nonzero_broadcast
-        ).squeeze()
-        edges_dot_qs = np.inner(edges[:, np.newaxis, :], q_nonzero_broadcast).squeeze()
-        f_ns = (
-            np.dot(edges_cross_qs, self.normal)
-            # Note that np.sinc(x) gives sin(pi*x)/(pi*x)
-            * np.sinc(0.5 * edges_dot_qs / np.pi)
-            / q_sqs[~zero_q]
-        )
-        # Apply translational shift relative to the center of the
-        # polygonal face relative to its centroid.
-        form_factor[~zero_q] = -np.sum(
-            f_ns * 1j * np.exp(-1j * midpoints_dot_qs), axis=0
-        )
+            q_nonzero = q[~zero_q]
+            edges_cross_qs = np.cross(
+                edges[:, np.newaxis, :], q_nonzero[np.newaxis, :, :]
+            )
+            midpoints_dot_qs = np.inner(midpoints, q_nonzero)
+            edges_dot_qs = np.inner(edges, q_nonzero)
+            f_ns = (
+                np.dot(edges_cross_qs, self.normal)
+                # Note that np.sinc(x) gives sin(pi*x)/(pi*x)
+                * np.sinc(0.5 * edges_dot_qs / np.pi)
+                / q_sqs[~zero_q]
+            )
+            # Apply translational shift relative to the center of the
+            # polygonal face relative to its centroid.
+            form_factor[~zero_q] = -np.sum(
+                f_ns * 1j * np.exp(-1j * midpoints_dot_qs), axis=0
+            )
         form_factor *= density
         return form_factor
 

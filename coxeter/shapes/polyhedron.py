@@ -839,6 +839,7 @@ class Polyhedron(Shape3D):
         #      for i, k in enumerate(q):
         #          form_factor[i] *= np.exp(-1j * np.dot(
         #              k, rowan.rotate(rowan.inverse(self.orientation), self.center)))
+        q = np.atleast_2d(q)
         form_factor = np.zeros((len(q),), dtype=np.complex128)
 
         # Handle zeros q vector cases up front to allow looping over faces without
@@ -847,23 +848,27 @@ class Polyhedron(Shape3D):
         zero_q = np.isclose(q_sqs, 0)
         form_factor[zero_q] = self.volume
 
-        for face, eqn in zip(self.faces, self._equations):
-            # Calculate each face's form factor as a polygon. This implementation aims
-            # at clarity over efficiency (a true form factor calculation would need to
-            # efficiently loop over many shapes anyway). Note that we have to negate the
-            # distance in the line below due to our equation sign convention (see
-            # _find_equations).
-            face_normal, d = eqn[:3], -eqn[3]
-            face_polygon = Polygon(self.vertices[face], face_normal)
-            face_form_factors = face_polygon.compute_form_factor_amplitude(q[~zero_q])
+        if np.any(~zero_q):
+            for face, eqn in zip(self.faces, self._equations):
+                # Calculate each face's form factor as a polygon. This implementation
+                # aims at clarity over efficiency (a true form factor calculation would
+                # need to efficiently loop over many shapes anyway). Note that we have
+                # to negate the distance in the line below due to our equation sign
+                # convention (see _find_equations).
+                face_normal, d = eqn[:3], -eqn[3]
+                face_polygon = Polygon(self.vertices[face], face_normal)
+                face_form_factors = face_polygon.compute_form_factor_amplitude(
+                    q[~zero_q]
+                )
 
-            # Translate the calculation into the reference frame of the polyhedron.
-            qs_dot_norm = np.dot(q[~zero_q], face_normal)
-            exp_qr = np.exp(-1j * qs_dot_norm * d)
-            form_factor[~zero_q] += (
-                qs_dot_norm * (1j * face_form_factors * exp_qr)
-            ) / q_sqs[~zero_q]
+                # Translate the calculation into the reference frame of the polyhedron.
+                qs_dot_norm = np.dot(q[~zero_q], face_normal)
+                exp_qr = np.exp(-1j * qs_dot_norm * d)
+                form_factor[~zero_q] += (
+                    qs_dot_norm * (1j * face_form_factors * exp_qr)
+                ) / q_sqs[~zero_q]
 
+        form_factor *= density
         return form_factor
 
     def is_inside(self, points):
