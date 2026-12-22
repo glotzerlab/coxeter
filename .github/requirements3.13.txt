@@ -6,7 +6,7 @@ coverage==7.16.2
     # via pytest-cov
 cycler==0.12.1
     # via matplotlib
-docutils==0.23
+docutils==0.23.1
     # via -r tests/requirements.in
 execnet==2.1.2
     # via pytest-xdist
